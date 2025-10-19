@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title></title>
+<style>
+:root{
+  --bg:#fffaf6; --card:#ffffff; --accent:#ff6b6b; --muted:#666;
+  --shadow: 0 12px 30px rgba(0,0,0,0.08);
+  --sheet-handle:#ddd;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter, sans-serif;background:var(--bg);color:#222;min-height:100vh;overflow:hidden}
+header{padding:18px 20px;text-align:center}
+h1{font-size:22px;color:#ff6b6b;margin-bottom:4px}
+p.sub{color:var(--muted);font-size:13px}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:10px 20px;flex-wrap:wrap;gap:10px}
+.budget-card{background:var(--card);border-radius:16px;padding:14px 16px;display:flex;gap:14px;align-items:center;box-shadow:var(--shadow);transition:transform .2s}
+.budget-card:hover{transform:translateY(-2px)}
+.circle{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#ffb36b,#ff7b7b);font-weight:800;color:#fff;font-size:18px}
+.meta b{display:block;font-size:14px}
+.muted{color:var(--muted);font-size:13px}
+.actions{display:flex;gap:8px;align-items:center}
+.btn{background:#fff;border:0;padding:10px 14px;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,0.06);cursor:pointer;font-weight:600;transition:all .2s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 10px 25px rgba(0,0,0,0.12)}
+.primary{background:linear-gradient(90deg,#ff7b7b,#ffb36b);color:white}
+
+/* sheet */
+#sheet{
+  position:fixed; left:0; right:0; height:85vh; bottom:0;
+  background:linear-gradient(180deg,#fff,#fffef6);
+  border-top-left-radius:20px; border-top-right-radius:20px;
+  box-shadow:0 -18px 50px rgba(0,0,0,0.15);
+  transition:transform .28s cubic-bezier(.2,.9,.2,1);
+  will-change:transform;
+  z-index:40; display:flex; flex-direction:column;
+}
+#sheet.open{transform:translateY(0);}
+#handle{height:52px;display:flex;align-items:center;justify-content:center;cursor:grab}
+#handle .bar{width:60px;height:8px;background:var(--sheet-handle);border-radius:10px;transition:background .2s}
+#handle:hover .bar{background:var(--accent);}
+.sheet-body{padding:12px 16px; overflow-y:auto; flex:1; -webkit-overflow-scrolling: touch;}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
+
+/* card sản phẩm */
+.card{background:var(--card);border-radius:16px;padding:12px;box-shadow:0 8px 20px rgba(0,0,0,0.06);display:flex;flex-direction:column;gap:10px;min-height:160px;transition:transform .2s}
+.card:hover{transform:translateY(-4px)}
+.media{height:90px;border-radius:12px;background:#fafafa;display:grid;place-items:center;font-weight:700;overflow:hidden}
+.media img{width:100%;height:100%;object-fit:cover;border-radius:12px}
+.title{font-weight:700;font-size:14px;color:#333}
+.row{display:flex;justify-content:space-between;align-items:center;margin-top:auto}
+.qty{display:flex;gap:6px;align-items:center}
+.circle-btn{width:36px;height:36px;border-radius:12px;border:0;background:#f6f6f6;display:grid;place-items:center;cursor:pointer;transition:all .2s}
+.circle-btn:hover{background:var(--accent);color:#fff}
+input.qty-input{width:48px;padding:6px;border-radius:10px;border:1px solid #eee;text-align:center;transition:border .2s}
+input.qty-input:focus{border-color:var(--accent);outline:none}
+
+/* overlay & modal */
+#backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.15);opacity:0;pointer-events:none;transition:opacity .28s;z-index:30}
+#backdrop.show{opacity:1;pointer-events:auto}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,0.45);display:none;align-items:center;justify-content:center;z-index:60}
+.overlay.show{display:flex}
+.modal{width:92%;max-width:560px;background:var(--card);border-radius:16px;padding:20px;box-shadow:0 30px 80px rgba(9,9,9,0.35);animation:fadeIn .3s ease}
+.bill-list{margin-top:14px;max-height:340px;overflow:auto}
+.bill-item{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px dashed #f0f0f0}
+.bill-item img{width:56px;height:56px;border-radius:12px;object-fit:cover}
+.bill-right{margin-left:auto;text-align:right}
+
+/* animation */
+@keyframes fadeIn{from{opacity:0;transform:translateY(-10px)} to{opacity:1;transform:translateY(0)}}
+
+/* responsive */
+@media (max-width:520px){
+.grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.circle{width:50px;height:50px;font-size:16px}
+}
+</style>
+</head>
+<body>
+<header>
+<div class="topbar">
+<div style="flex:1;display:flex;justify-content:flex-start">
+<button id="openSheet" class="btn">Mở danh sách</button>
+</div>
+<div style="flex:1;display:flex;justify-content:center">
+<div class="budget-card">
+<div class="circle">50k</div>
+<div style="margin-left:8px">
+<div class="meta"><b>Ngân sách: 50.000₫</b></div>
+<div class="muted">Còn lại: <span id="remain">50.000₫</span></div>
+</div>
+</div>
+</div>
+<div style="flex:1;display:flex;justify-content:flex-end;gap:8px">
+<button id="checkoutBtnTop" class="btn primary">Thanh toán</button>
+<button id="resetBtnTop" class="btn">Đặt lại</button>
+</div>
+</div>
+<div style="text-align:center;padding:0 18px 12px">
+<p class="sub">Kéo lên để chọn đồ — kéo xuống để ẩn.</p>
+</div>
+</header>
+
+<div id="backdrop"></div>
+
+<div id="sheet" aria-hidden="true">
+<div id="handle" title="Kéo lên/xuống"><div class="bar"></div></div>
+<div class="sheet-body">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+<div><b>Danh sách sản phẩm</b><div class="muted">Chạm + / - để chọn</div></div>
+<div style="display:flex;gap:8px">
+<div class="muted">Đã dùng: <b id="spent">0₫</b></div>
+</div>
+</div>
+<section class="grid" id="productGrid"></section>
+</div>
+</div>
+
+<div class="overlay" id="overlay">
+<div class="modal">
+<h3>Hoá đơn mua hàng</h3>
+<div class="muted">Ngày: <span id="billDate"></span></div>
+<div class="bill-list" id="billList"></div>
+<div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
+<div><div class="muted">Tổng</div><div style="font-weight:800;font-size:18px" id="billTotal">0₫</div></div>
+<div style="text-align:right"><div class="muted">Tiền còn lại</div><div style="font-weight:700" id="billRemain">0₫</div></div>
+</div>
+<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+<button class="btn" id="closeBill">Đóng</button>
+<button class="btn" id="openInvoiceDetail">Xem hoá đơn chi tiết</button>
+<button class="btn primary" id="printBill">In hoá đơn</button>
+</div>
+</div>
+</div>
+
+<!-- NEW: detailed printable invoice modal -->
+<div class="overlay" id="invoiceOverlay" aria-hidden="true">
+  <div class="modal" style="max-width:720px">
+    <h3>Hoá đơn chi tiết</h3>
+    <div class="muted">Ngày: <span id="invoiceDate"></span></div>
+    <div id="invoiceContent" style="margin-top:12px;max-height:60vh;overflow:auto"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+      <button class="btn" id="closeInvoice">Đóng</button>
+      <button class="btn primary" id="printInvoice">In hoá đơn</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* DATA */
+const BUDGET = 50000;
+const products = [
+  {id:1, name:"Giấy thủ công", price:2000, img:"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='200'><rect rx='12' width='320' height='200' fill='%23fff2e5'/><text x='50%' y='55%' font-size='28' text-anchor='middle' fill='%23d35400'>Giấy thủ công</text></svg>"},
+  {id:2, name:"Băng keo 2 mặt", price:8000, img:"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='200'><rect rx='12' width='320' height='200' fill='%23eef9ff'/><text x='50%' y='55%' font-size='24' text-anchor='middle' fill='%2300628a'>Băng keo 2 mặt</text></svg>"},
+  {id:3, name:"Bộ 48 bút màu tô", price:48000, img:"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='200'><rect rx='12' width='320' height='200' fill='%23e8fff0'/><text x='50%' y='55%' font-size='24' text-anchor='middle' fill='%23006b2e'>Bộ 48 bút màu tô</text></svg>"},
+  {id:4, name:"Bộ đồ chơi toán học", price:39000, img:"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='200'><rect rx='12' width='320' height='200' fill='%23fff4e6'/><text x='50%' y='55%' font-size='24' text-anchor='middle' fill='%23a65a00'>Bộ đồ chơi toán học</text></svg>"},
+  {id:5, name:"Bút chì cá heo", price:12000, img:"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='200'><rect rx='12' width='320' height='200' fill='%23e6f7ff'/><text x='50%' y='55%' font-size='24' text-anchor='middle' fill='%23004a80'>Bút chì cá heo</text></svg>"},
+  {id:6, name:"Bút mực", price:10000, img:"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='200'><rect rx='12' width='320' height='200' fill='%23fff0f6'/><text x='50%' y='55%' font-size='24' text-anchor='middle' fill='%23ad1457'>Bút mực</text></svg>"},
+  {id:7, name:"Cục tẩy trái cây", price:3000, img:"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='200'><rect rx='12' width='320' height='200' fill='%23fffbe6'/><text x='50%' y='55%' font-size='24' text-anchor='middle' fill='%238a5600'>Cục tẩy trái cây</text></svg>"},
+  {id:8, name:"Đồ chơi trượt xếp hình", price:35000, img:"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='200'><rect rx='12' width='320' height='200' fill='%23fff8e6'/><text x='50%' y='55%' font-size='24' text-anchor='middle' fill='%23724b00'>Đồ chơi trượt xếp hình</text></svg>"},  
+  {id:9, name:"Gọt bút chì cú mèo", price:5000, img:"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='200'><rect rx='12' width='320' height='200' fill='%23f0f8ff'/><text x='50%' y='55%' font-size='24' text-anchor='middle' fill='%2300366c'>Gọt bút chì cú mèo</text></svg>"},
+  {id:10, name:"Kéo học sinh", price:11000, img:"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='200'><rect rx='12' width='320' height='200' fill='%23fff0f0'/><text x='50%' y='55%' font-size='24' text-anchor='middle' fill='%23b00000'>Kéo học sinh</text></svg>"},
+  {id:11, name:"Ruột bút", price:1000, img:"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='200'><rect rx='12' width='320' height='200' fill='%23f9f0ff'/><text x='50%' y='55%' font-size='24' text-anchor='middle' fill='%2366008a'>Ruột bút</text></svg>"},
+  {id:12, name:"Tập học sinh", price:9000, img:"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='200'><rect rx='12' width='320' height='200' fill='%23fff8f0'/><text x='50%' y='55%' font-size='24' text-anchor='middle' fill='%239a4b00'>Tập học sinh</text></svg>"}
+];
+// try to prefer local images from the "anh- gia" folder if available
+const localImgFiles = [
+  "anh- gia/1 tờ giấy thủ công - 2.000.webp",
+  "anh- gia/Băng keo 2 mặt - 8.000.webp",
+  "anh- gia/Bộ 48 bút màu tô - 48.000.webp",
+  "anh- gia/Bộ đồ chơi toán học - 39.000.webp",
+  "anh- gia/bút chì cá heo - 12.000.webp",
+  "anh- gia/but mực -10.000.webp",
+  "anh- gia/Cục tẩy trái cây - 3.000.webp",
+  "anh- gia/Đồ chơi trượt xếp hình - 35.000.webp",
+  "anh- gia/Gọt bút chì cú mèo - 5.000.webp",
+  "anh- gia/Kéo học sinh - 11.000.webp",
+  "anh- gia/Ruột bút - 1.000.webp",
+  "anh- gia/tập học sinh - 9.000.webp",
+];
+// map first N local files onto products (keeps existing data URIs if no local file)
+products.forEach((p, i) => {
+  if (localImgFiles[i]) {
+    // encodeURI so spaces/non-ascii are handled in src attribute
+    p.img = encodeURI(localImgFiles[i]);
+  }
+});
+const counts = {}; products.forEach(p=>counts[p.id]=0);
+
+/* DOM refs */
+const sheet = document.getElementById('sheet');
+const handle = document.getElementById('handle');
+const backdrop = document.getElementById('backdrop');
+const productGrid = document.getElementById('productGrid');
+const remainEl = document.getElementById('remain');
+const spentEl = document.getElementById('spent');
+const openSheetBtn = document.getElementById('openSheet');
+const checkoutBtnTop = document.getElementById('checkoutBtnTop');
+const resetBtnTop = document.getElementById('resetBtnTop');
+const overlay = document.getElementById('overlay');
+const billList = document.getElementById('billList');
+const billTotal = document.getElementById('billTotal');
+const billRemain = document.getElementById('billRemain');
+const billDate = document.getElementById('billDate');
+const closeBill = document.getElementById('closeBill');
+const printBill = document.getElementById('printBill');
+
+/* Sheet sizes */
+let vh = window.innerHeight;
+let sheetHeight = Math.floor(vh * 0.85);
+let collapsedOffset = 80;
+let startY = 0;
+let isDragging = false;
+
+function setSheetCollapsed(){ sheet.style.transform = `translateY(${sheetHeight - collapsedOffset}px)`; backdrop.classList.remove('show'); }
+function setSheetOpen(){ sheet.style.transform = `translateY(0)`; backdrop.classList.add('show'); }
+
+/* render & logic */
+function formatVND(n){ return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g,",")+"₫"; }
+function renderProducts(){
+productGrid.innerHTML='';
+products.forEach(p=>{
+const card = document.createElement('div'); card.className='card'; card.dataset.id=p.id;
+card.innerHTML=`
+<div class="media"><img src="${p.img}" alt="${p.name}"/></div>
+<div class="title">${p.name}</div>
+<div class="muted">Giá: <b>${formatVND(p.price)}</b></div>
+<div class="row">
+<div class="qty">
+<button class="circle-btn dec">−</button>
+<input class="qty-input" type="number" min="0" value="${counts[p.id]}" />
+<button class="circle-btn inc">+</button>
+</div>
+<div class="muted price-sum">${formatVND(counts[p.id]*p.price)}</div>
+</div>`; productGrid.appendChild(card);
+});
+attachListeners();
+updateSummary();
+}
+function attachListeners(){
+document.querySelectorAll('.card').forEach(card=>{
+const id=+card.dataset.id;
+const inc=card.querySelector('.inc');
+const dec=card.querySelector('.dec');
+const input=card.querySelector('.qty-input');
+inc.onclick=()=>{ if(BUDGET - totalSpent() - products.find(p=>p.id===id).price >=0){ counts[id]++; input.value=counts[id]; updateSummary(); } else alert('Hết tiền rồi!'); };
+dec.onclick=()=>{ if(counts[id]>0){ counts[id]--; input.value=counts[id]; updateSummary(); } };
+input.onchange=()=>{ let v=parseInt(input.value)||0; if(v<0)v=0; const old=counts[id]; counts[id]=v; if(totalSpent()>BUDGET){ alert('Vượt ngân sách'); counts[id]=old; input.value=old; } updateSummary(); };
+});
+}
+function totalSpent(){ return products.reduce((s,p)=>s+p.price*counts[p.id],0); }
+function updateSummary(){
+const spent=totalSpent(); const remain=Math.max(BUDGET-spent,0);
+spentEl.textContent=formatVND(spent); remainEl.textContent=formatVND(remain);
+document.querySelectorAll('.card').forEach(card=>{
+const id=+card.dataset.id; const p=products.find(x=>x.id===id);
+const priceSum=card.querySelector('.price-sum'); priceSum.textContent=formatVND(p.price*counts[id]);
+card.style.border=counts[id]>0?'1px solid rgba(255,107,107,0.12)':'';
+});
+}
+
+/* checkout */
+function openBill(){
+const items=products.filter(p=>counts[p.id]>0);
+if(items.length===0){ alert('Bạn chưa chọn món nào!'); return; }
+billList.innerHTML='';
+items.forEach(it=>{
+const div=document.createElement('div'); div.className='bill-item';
+div.innerHTML=`<img src="${it.img}" alt="${it.name}"/><div style="min-width:160px"><div style="font-weight:700">${it.name}</div><div class="muted">Số lượng: ${counts[it.id]}</div></div><div class="bill-right">${formatVND(it.price*counts[it.id])}</div>`;
+billList.appendChild(div);
+});
+const total=totalSpent();
+billTotal.textContent=formatVND(total);
+billRemain.textContent=formatVND(Math.max(BUDGET-total,0));
+billDate.textContent=new Date().toLocaleString();
+overlay.classList.add('show');
+}
+
+closeBill.onclick=()=> overlay.classList.remove('show');
+printBill.onclick=()=>{ window.print(); };
+
+// --- new refs & handlers for detailed invoice modal ---
+const openInvoiceDetail = document.getElementById('openInvoiceDetail');
+const invoiceOverlay = document.getElementById('invoiceOverlay');
+const invoiceContent = document.getElementById('invoiceContent');
+const invoiceDate = document.getElementById('invoiceDate');
+const closeInvoice = document.getElementById('closeInvoice');
+const printInvoice = document.getElementById('printInvoice');
+
+function buildInvoiceHTML(){
+  const items = products.filter(p=>counts[p.id]>0);
+  if(items.length===0) return '<div class="muted">Không có mục nào.</div>';
+  let html = '<table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left;padding:6px">Sản phẩm</th><th style="text-align:right;padding:6px">SL</th><th style="text-align:right;padding:6px">Đơn giá</th><th style="text-align:right;padding:6px">Thành tiền</th></tr></thead><tbody>';
+  items.forEach(it=>{
+    html += `<tr><td style="padding:6px;border-top:1px solid #f0f0f0">${it.name}</td><td style="padding:6px;border-top:1px solid #f0f0f0;text-align:right">${counts[it.id]}</td><td style="padding:6px;border-top:1px solid #f0f0f0;text-align:right">${formatVND(it.price)}</td><td style="padding:6px;border-top:1px solid #f0f0f0;text-align:right">${formatVND(it.price*counts[it.id])}</td></tr>`;
+  });
+  const total = totalSpent();
+  html += `</tbody></table><div style="display:flex;justify-content:space-between;margin-top:12px"><div class="muted">Tổng</div><div style="font-weight:800">${formatVND(total)}</div></div>`;
+  return html;
+}
+
+openInvoiceDetail.onclick = ()=>{
+  invoiceContent.innerHTML = buildInvoiceHTML();
+  invoiceDate.textContent = new Date().toLocaleString();
+  invoiceOverlay.classList.add('show');
+};
+
+closeInvoice.onclick = ()=> invoiceOverlay.classList.remove('show');
+printInvoice.onclick = ()=>{
+  // open browser print for current view (user can choose pages); keep overlay open to print detailed invoice
+  window.print();
+};
+
+/* events */
+openSheetBtn.onclick=setSheetOpen;
+checkoutBtnTop.onclick=openBill;
+resetBtnTop.onclick=()=>{
+products.forEach(p=>counts[p.id]=0);
+renderProducts();
+};
+
+/* drag sheet */
+handle.addEventListener('mousedown',e=>{isDragging=true;startY=e.clientY; sheet.style.transition='none';});
+document.addEventListener('mousemove',e=>{
+if(!isDragging)return;
+let dy=e.clientY-startY; let currentY=parseFloat(sheet.style.transform.replace('translateY(','').replace('px)',''))||0;
+let newY=Math.min(Math.max(currentY+dy,0),sheetHeight-collapsedOffset); sheet.style.transform=`translateY(${newY}px)`; startY=e.clientY;
+});
+document.addEventListener('mouseup',e=>{
+if(!isDragging)return; isDragging=false; sheet.style.transition='.28s cubic-bezier(.2,.9,.2,1)';
+const currentY=parseFloat(sheet.style.transform.replace('translateY(','').replace('px)',''));
+if(currentY<sheetHeight/2) setSheetOpen(); else setSheetCollapsed();
+});
+backdrop.onclick=setSheetCollapsed;
+
+/* init */
+window.onload=()=>{
+renderProducts();
+setSheetCollapsed();
+};
+window.addEventListener('resize',()=>{ vh=window.innerHeight; sheetHeight=Math.floor(vh*0.85); setSheetCollapsed(); });
+</script>
+</body>
+</html>
